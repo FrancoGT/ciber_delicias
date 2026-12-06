@@ -1,0 +1,42 @@
+# Levanta la aplicación y su base de datos. Ver README.md.
+# Las contraseñas por defecto son solo para desarrollo local.
+services:
+  app:
+    build: .
+    image: ciberdelicias:latest
+    ports:
+      - "${APP_PORT:-8081}:80"
+    environment:
+      CI_ENVIRONMENT: ${CI_ENVIRONMENT:-production}
+      app_baseURL: "http://localhost:${APP_PORT:-8081}/"
+      database_default_hostname: db
+      database_default_database: ciberdelicias
+      database_default_username: ciberdelicias
+      database_default_password: ${DB_PASSWORD:-ciberdelicias}
+    volumes:
+      # Las fotos subidas sobreviven a la reconstrucción de la imagen.
+      - product_images:/var/www/html/public/assets/images
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ciberdelicias
+      MYSQL_USER: ciberdelicias
+      MYSQL_PASSWORD: ${DB_PASSWORD:-ciberdelicias}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+    volumes:
+      - db_data:/var/lib/mysql
+      # Solo se ejecuta la primera vez, cuando el volumen está vacío.
+      - ./esquema_db.sql:/docker-entrypoint-initdb.d/01-esquema_db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db_data:
+  product_images:
